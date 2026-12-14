@@ -49,7 +49,8 @@ async function check(page, mobile) {
     await scroll(0);
     await activate(cta);
     await page.waitForSelector('[aria-current][href="#form"]');
-    await page.waitForFunction(() => Math.abs(document.querySelector('#form').getBoundingClientRect().top) < 2);
+    await page.waitForFunction(() => Math.abs(document.querySelector('#form').getBoundingClientRect().top) < 0.5);
+    await settle();
     await activate(menu.locator('[href="#finish"]'));
     await page.waitForSelector('[aria-current][href="#finish"]');
     assert.equal(await active.count(), 1);
