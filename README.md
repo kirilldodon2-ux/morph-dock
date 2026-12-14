@@ -4,7 +4,7 @@
 
 A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
 
-[Agent instructions](SKILL.md) · [Minimal example](examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs)
+[Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](SKILL.md) · [Minimal example](examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs)
 
 ## Try it locally
 
@@ -42,14 +42,21 @@ Copy the two files in [src](src). Add `viewport-fit=cover` to the viewport meta 
 
 ## Use with an agent
 
-Copy this folder as `.agents/skills/morph-dock/` in a Codex project, or put it in your client's skills directory. Other tools can read [SKILL.md](SKILL.md) directly.
+Download [morph-dock.zip](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.zip) into your project root. For a fresh project install, run
 
-> Use $morph-dock on this landing page. Keep our existing links, icons and visual style. Turn the hero action into section navigation on scroll. Verify both scroll directions at 390 px and desktop width.
+```sh
+mkdir -p .agents/skills
+unzip -n morph-dock.zip -d .agents/skills
+```
+
+Alternatively, copy this folder as `.agents/skills/morph-dock/` in a Codex project, or put it in your client's skills directory. Other tools can read [SKILL.md](SKILL.md) directly.
+
+> Use `$morph-dock` on this landing page. Keep our existing links, icons and visual style. Turn the hero action into section navigation on scroll. Verify both scroll directions at 390 px and desktop width.
 
 ## Checks
 
 With the server running and Playwright, Chrome and WebKit already available, run `node tests/check.cjs`. Set `PW` to an existing Playwright module path if needed. To select a single engine set `ENGINE=chromium` or `ENGINE=webkit`. The suite covers scroll thresholds, focus, touch, deep links, stable geometry, auto theme, reduced motion, teardown and fallback HTML.
 
-## Discovery
+## License
 
-Suggested GitHub topics: `agent-skills`, `bottom-navigation`, `scrollspy`, `vanilla-javascript`, `accessibility`, `responsive-design`, `css-transitions`.
+The [MIT license](LICENSE) covers the code and documentation. The cover and GIFs in `media/` are separate presentation artwork and are excluded from that grant.

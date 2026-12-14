@@ -1,6 +1,7 @@
 ---
 name: morph-dock
 description: Build or adapt a scroll-aware bottom navigation dock for a landing page. Use when a hero CTA should turn into section links with a moving current-section marker, stable dimensions, touch and keyboard access. For a permanent tab bar or desktop app launcher use the host navigation pattern.
+license: MIT
 ---
 
 # Morph Dock
