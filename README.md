@@ -4,13 +4,13 @@
 
 A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
 
-[Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](SKILL.md) · [Minimal example](examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs)
+**[Try the live demo](https://kirilldodon2-ux.github.io/morph-dock/)** · [Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](SKILL.md) · [Minimal example](examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs) · [The room of things ↗](https://dodon.one/)
 
-## Try it locally
+## Try it
 
-From the repository root run `python3 -m http.server 8000 --bind 127.0.0.1`. Open [the study](http://127.0.0.1:8000/) and scroll down, then up. Choose a finish at the top or follow a local link below. The GIFs illustrate the transition.
+To run it locally, open the repository root and run `python3 -m http.server 8000 --bind 127.0.0.1`. Open [the study](http://127.0.0.1:8000/) and scroll down, then up. Use the links below to try each finish online.
 
-| [Paper](http://127.0.0.1:8000/?theme=paper) | [Glass](http://127.0.0.1:8000/?theme=glass) | [Ink](http://127.0.0.1:8000/?theme=ink) |
+| [Paper](https://kirilldodon2-ux.github.io/morph-dock/?theme=paper) | [Glass](https://kirilldodon2-ux.github.io/morph-dock/?theme=glass) | [Ink](https://kirilldodon2-ux.github.io/morph-dock/?theme=ink) |
 | --- | --- | --- |
 | ![Paper button becoming navigation](media/paper.gif) | ![Translucent dock above cobalt rings](media/glass.gif) | ![Dark dock with a moving light marker](media/ink.gif) |
 
