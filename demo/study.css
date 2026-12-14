@@ -1,0 +1,82 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 18px/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: #171718;
+  background: #f2efe7;
+}
+header {
+  position: fixed;
+  inset: max(16px, env(safe-area-inset-top)) max(5vw, env(safe-area-inset-right)) auto max(5vw, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+  font-size: 13px;
+}
+strong { letter-spacing: .13em; }
+select {
+  margin-left: .4em;
+  font: inherit;
+  color: inherit;
+  padding: 0 12px;
+  min-height: 44px;
+  border: 1px solid;
+  border-radius: 22px;
+  background: #f2efe7;
+}
+section {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  align-items: center;
+  padding: max(90px, 10svh) 5vw calc(100px + env(safe-area-inset-bottom));
+}
+h1, h2 {
+  font-size: min(13.5vw, 23svh);
+  letter-spacing: -.075em;
+  line-height: .8;
+  margin: 0 0 .22em -.045em;
+}
+p { margin: 0; max-width: 32ch; text-wrap: pretty; }
+section a { display: inline-block; margin-top: 1em; color: inherit; }
+.print {
+  width: min(100%, 73svh);
+  justify-self: center;
+  aspect-ratio: 1;
+  background: repeating-radial-gradient(ellipse at 42% 54%, #2039cd 0 3%, transparent 3.15% 5%);
+  border-radius: 50%;
+  transform: skewY(-6deg) scaleX(.95);
+}
+#form { background: #d7ed65; }
+#form .print {
+  border-radius: 24%;
+  background: repeating-linear-gradient(45deg, #171718 0 3%, transparent 3.1% 5%);
+  transform: rotate(9deg) scale(.86);
+}
+#motion { background: #bfccf4; }
+#motion .print {
+  background: repeating-conic-gradient(#2039cd 0 6deg, transparent 6.2deg 10deg);
+  transform: none;
+}
+#finish .print {
+  background: linear-gradient(90deg, #171718 50%, transparent 50%),
+    repeating-radial-gradient(circle, #171718 0 3%, transparent 3.2% 5%);
+  transform: rotate(-24deg);
+}
+.morph-dock svg { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
+@media (max-width: 740px) {
+  header { font-size: 11px; }
+  section {
+    grid-template-columns: 1fr;
+    align-content: center;
+    gap: 5svh;
+    padding-top: calc(78px + env(safe-area-inset-top));
+  }
+  h1, h2 { font-size: min(23vw, 12svh); }
+  p { font-size: 16px; }
+  .print { width: min(82vw, 39svh); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}

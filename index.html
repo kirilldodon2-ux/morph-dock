@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Morph Dock — Adaptive Navigation for the Web</title>
+  <link rel="stylesheet" href="src/morph-dock.css">
+  <link rel="stylesheet" href="demo/study.css">
+</head>
+<body>
+  <header>
+    <strong>DODON WEB SKILLS</strong>
+    <label>Finish
+      <select id="theme">
+        <option value="paper">Paper</option>
+        <option value="glass">Glass</option>
+        <option value="ink">Ink</option>
+        <option value="auto">Auto</option>
+      </select>
+    </label>
+  </header>
+  <main>
+    <section id="intro">
+      <div>
+        <h1>Morph<br>Dock</h1>
+        <p>Scroll to turn one action into a menu.</p>
+      </div>
+      <div class="print" aria-hidden="true"></div>
+    </section>
+    <section id="form">
+      <div>
+        <h2>One<br>shape</h2>
+        <p>The button and the menu share a footprint. The links appear as the label lifts away.</p>
+      </div>
+      <div class="print" aria-hidden="true"></div>
+    </section>
+    <section id="motion">
+      <div>
+        <h2>Quiet<br>motion</h2>
+        <p>The marker follows the section you’re reading. With reduced motion, it moves instantly.</p>
+      </div>
+      <div class="print" aria-hidden="true"></div>
+    </section>
+    <section id="finish">
+      <div>
+        <h2>Light<br>&amp; dark</h2>
+        <p>Try a finish above. Auto uses Paper from 08:00 to 20:00 local time and Ink overnight.</p>
+        <a href="#intro">Back to the start</a>
+      </div>
+      <div class="print" aria-hidden="true"></div>
+    </section>
+  </main>
+  <div class="morph-dock" data-hero="intro" data-theme="paper">
+    <a data-action href="#form">
+      <span>Explore the dock</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7"/></svg>
+    </a>
+    <nav aria-label="Sections">
+      <a href="#intro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>Intro</a>
+      <a href="#form" data-focus><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/></svg>Form</a>
+      <a href="#motion"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16 9 8m0 8 6-8m0 8 6-8"/></svg>Motion</a>
+      <a href="#finish"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>Finish</a>
+    </nav>
+  </div>
+  <script type="module">
+    import { mountMorphDock } from './src/morph-dock.js';
+    const root = document.querySelector('.morph-dock');
+    const theme = document.querySelector('#theme');
+    const finish = new URLSearchParams(location.search).get('theme');
+    if (['paper', 'glass', 'ink', 'auto'].includes(finish)) theme.value = finish;
+    function apply() {
+      root.dataset.theme = theme.value;
+    }
+    theme.addEventListener('change', apply);
+    apply();
+    mountMorphDock(root);
+  </script>
+</body>
+</html>
