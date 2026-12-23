@@ -2,9 +2,44 @@
 
 ![Morph Dock — Adaptive Navigation for the Web. An action becomes a section menu with a moving marker.](media/cover.png)
 
-A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
+**A skill for Claude Code, Codex, Cursor and other AI agents, and a plain web component without one.** A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
 
-**[Try the live demo](https://kirilldodon2-ux.github.io/morph-dock/)** · [Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](SKILL.md) · [Minimal example](examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs) · [The room of things ↗](https://dodon.one/)
+**[Try the live demo](https://kirilldodon2-ux.github.io/morph-dock/)** · [Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](skills/morph-dock/SKILL.md) · [Minimal example](skills/morph-dock/examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs) · [The room of things ↗](https://dodon.one/)
+
+## Install
+
+```sh
+npx skills add kirilldodon2-ux/morph-dock
+```
+
+It needs Node 22 and asks which of your agents should get the skill. Then ask your agent:
+
+> Turn the hero button on this landing page into section navigation on scroll. Keep our links, icons and style.
+
+> Check our bottom navigation on a phone and with the keyboard, then fix what breaks.
+
+<details>
+<summary>Install without npx: Claude Code plugin, by hand, local models</summary>
+
+**Claude Code plugin**
+
+```
+/plugin marketplace add kirilldodon2-ux/morph-dock
+/plugin install morph-dock@morph-dock
+```
+
+**By hand.** Copy the [skills/morph-dock](skills/morph-dock) folder into your project:
+
+| Agent | Where |
+| --- | --- |
+| Claude Code | `.claude/skills/morph-dock/` |
+| Codex | `.agents/skills/morph-dock/` |
+| Cursor | `.agents/skills/morph-dock/` or `.cursor/skills/morph-dock/` |
+| Claude app | add `morph-dock.zip` from the [latest release](https://github.com/kirilldodon2-ux/morph-dock/releases/latest) in the skills settings |
+| Other agents with skills | the folder named in their documentation |
+| Local models and anything else | anywhere, then say "Read morph-dock/SKILL.md and follow it" |
+
+</details>
 
 ## Try it
 
@@ -16,7 +51,7 @@ To run it locally, open the repository root and run `python3 -m http.server 8000
 
 ## Add it to a landing page
 
-Copy the two files in [src](src). Add `viewport-fit=cover` to the viewport meta tag, then put the dock after your sections, outside clipped or transformed containers. Reserve enough space below the last action for the dock and the device inset.
+Copy the two files in [src](skills/morph-dock/src). Add `viewport-fit=cover` to the viewport meta tag, then put the dock after your sections, outside clipped or transformed containers. Reserve enough space below the last action for the dock and the device inset.
 
 ```html
 <link rel="stylesheet" href="./src/morph-dock.css">
@@ -39,19 +74,6 @@ Copy the two files in [src](src). Add `viewport-fit=cover` to the viewport meta 
 - Set `data-theme` to `paper`, `ink`, `glass` or `auto`. Auto uses Paper from 08:00 until 20:00 local time, then Ink. Change the attribute at runtime. Glass uses CSS backdrop blur with an opaque fallback for unsupported browsers and reduced transparency.
 - Override `--md-width`, `--md-radius`, `--md-inset` and `--md-z` on the root. Give both states a single shared width. Add bottom padding such as `calc(100px + env(safe-area-inset-bottom))` to the page and check long labels.
 - Mount once the sections exist. Call `unmount()` before replacing a route or changing the set of links, then mount again. With scripting disabled, both link groups remain in normal flow.
-
-## Use with an agent
-
-Download [morph-dock.zip](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.zip) into your project root. For a fresh project install, run
-
-```sh
-mkdir -p .agents/skills
-unzip -n morph-dock.zip -d .agents/skills
-```
-
-Alternatively, copy this folder as `.agents/skills/morph-dock/` in a Codex project, or put it in your client's skills directory. Other tools can read [SKILL.md](SKILL.md) directly.
-
-> Use `$morph-dock` on this landing page. Keep our existing links, icons and visual style. Turn the hero action into section navigation on scroll. Verify both scroll directions at 390 px and desktop width.
 
 ## Checks
 

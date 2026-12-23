@@ -1,0 +1,22 @@
+{
+  "name": "morph-dock",
+  "version": "1.1.0",
+  "description": "Turn a landing page button into a section navigation bar as the reader scrolls, with keyboard, touch and reduced motion support.",
+  "author": {
+    "name": "Kirill Dodon",
+    "url": "https://dodon.one"
+  },
+  "homepage": "https://kirilldodon2-ux.github.io/morph-dock/",
+  "repository": "https://github.com/kirilldodon2-ux/morph-dock",
+  "license": "MIT",
+  "keywords": [
+    "navigation",
+    "dock",
+    "bottom-navigation",
+    "scrollspy",
+    "landing-page",
+    "css",
+    "accessibility",
+    "web-design"
+  ]
+}

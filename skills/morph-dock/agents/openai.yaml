@@ -1,0 +1,7 @@
+interface:
+  display_name: "Morph Dock"
+  short_description: "A button that turns into a menu as you scroll"
+  icon_small: "./assets/icon.svg"
+  icon_large: "./assets/icon.svg"
+  brand_color: "#2f43d6"
+  default_prompt: "Use $morph-dock: turn the hero button on this landing page into section navigation on scroll. Keep our links, icons and style."

@@ -70,7 +70,7 @@ async function check(page, mobile) {
       return hour >= 8 && hour < 20 ? 'paper' : 'ink';
     }));
     await root.evaluate(async el => {
-      const { mountMorphDock } = await import('/src/morph-dock.js');
+      const { mountMorphDock } = await import('/skills/morph-dock/src/morph-dock.js');
       mountMorphDock(el)();
     });
     assert.equal(await root.locator('[inert], .md-marker, [aria-current]').count(), 0);
@@ -87,7 +87,7 @@ async function check(page, mobile) {
       page.setDefaultTimeout(5000);
       await check(page, !!context.hasTouch);
       await page.setViewportSize({ width: 320, height: 680 });
-      await page.goto(base + 'examples/minimal.html#work');
+      await page.goto(base + 'skills/morph-dock/examples/minimal.html#work');
       await page.waitForSelector('[data-phase=menu] [aria-current][href="#work"]');
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const plain = await browser.newPage({ ...context, javaScriptEnabled: false });
