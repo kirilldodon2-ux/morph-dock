@@ -2,7 +2,7 @@
 
 ![Morph Dock — Adaptive Navigation for the Web. An action becomes a section menu with a moving marker.](media/cover.png)
 
-**A skill for Claude Code, Codex, Cursor, Antigravity, Copilot, Gemini CLI and other AI agents, and a plain web component without one.** A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
+**A skill for Claude Code, Codex, Cursor, Antigravity, Copilot, Gemini CLI and other AI agents, and a plain `<morph-dock>` tag without one.** A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
 
 **[Try the live demo](https://kirilldodon2-ux.github.io/morph-dock/)** · [Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](skills/morph-dock/SKILL.md) · [Minimal example](skills/morph-dock/examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs) · [The room of things ↗](https://dodon.one/)
 
@@ -52,33 +52,57 @@ To run it locally, open the repository root and run `python3 -m http.server 8000
 
 ## Add it to a landing page
 
-Copy the two files in [src](skills/morph-dock/src). Add `viewport-fit=cover` to the viewport meta tag, then put the dock after your sections, outside clipped or transformed containers. Reserve enough space below the last action for the dock and the device inset.
+Copy the [src](skills/morph-dock/src) folder. Add `viewport-fit=cover` to the viewport meta tag, then put the dock after your sections, outside clipped or transformed containers. Reserve enough space below the last action for the dock and the device inset.
 
 ```html
 <link rel="stylesheet" href="./src/morph-dock.css">
-<div class="morph-dock" data-hero="home" data-theme="paper">
+<script type="module" src="./src/morph-dock-element.js"></script>
+<style>
+  html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+</style>
+
+<morph-dock data-hero="home" data-theme="paper">
   <a data-action href="#work"><span>View work</span></a>
   <nav aria-label="Sections">
     <a href="#home">Home</a>
     <a href="#work" data-focus>Work</a>
     <a href="#contact">Contact</a>
   </nav>
-</div>
-<script type="module">
-  import { mountMorphDock } from './src/morph-dock.js';
-  const unmount = mountMorphDock(document.querySelector('.morph-dock'));
-</script>
+</morph-dock>
 ```
+
+The tag starts the dock, follows changes to its links and cleans up when it leaves the page. See [the tag example](skills/morph-dock/examples/tag.html).
 
 - Match `data-hero` to the opening section's ID, without the hash. Menu links use real page fragments. Include the opening section and use short labels. Add inline icons with `aria-hidden="true"` alongside the text. See [the full markup](index.html).
 - `data-focus` identifies the menu link that receives focus when a focused action disappears. Otherwise focus follows the current section. Returning to the top restores focus to the action only if the menu held it.
 - Set `data-theme` to `paper`, `ink`, `glass` or `auto`. Auto uses Paper from 08:00 until 20:00 local time, then Ink. Change the attribute at runtime. Glass uses CSS backdrop blur with an opaque fallback for unsupported browsers and reduced transparency.
 - Override `--md-width`, `--md-radius`, `--md-inset` and `--md-z` on the root. Give both states a single shared width. Add bottom padding such as `calc(100px + env(safe-area-inset-bottom))` to the page and check long labels.
-- Mount once the sections exist. Call `unmount()` before replacing a route or changing the set of links, then mount again. With scripting disabled, both link groups remain in normal flow.
+- `scroll-padding-bottom` keeps links from hiding behind the dock when someone moves through the page with the Tab key.
+- Sections may appear later or be rendered again. While the page has no opening section or no linked section, the dock stays hidden and says so once in the console. With scripting disabled, both link groups remain in normal flow.
+- The dock follows whatever scrolls the opening section: the window, `body` or an inner element. Links may be `#work`, `/#work` or a full address of the same page.
+
+### Without the tag, and in frameworks
+
+The tag is a thin layer over one function. Use a `<div class="morph-dock">` with the same content and call the function yourself when you need control over timing. Call the cleanup before you change the set of links, then mount again.
+
+```js
+import { mountMorphDock } from './src/morph-dock.js';
+const unmount = mountMorphDock(document.querySelector('.morph-dock'));
+```
+
+In React, use the function in an effect. The tag would change the markup before React takes over a page rendered on the server.
+
+```jsx
+const dock = useRef(null);
+useEffect(() => mountMorphDock(dock.current), []); // list what your links depend on
+return <div className="morph-dock" data-hero="home" ref={dock}>…</div>;
+```
+
+In Vue, either call the function in `onMounted` and its cleanup in `onBeforeUnmount`, or use the tag and list it in [`compilerOptions.isCustomElement`](https://vuejs.org/guide/extras/web-components.html). Elsewhere start with the tag. The TypeScript types sit next to the modules, and importing them on a server is safe.
 
 ## Checks
 
-With the server running and Playwright, Chrome and WebKit already available, run `node tests/check.cjs`. Set `PW` to an existing Playwright module path if needed. To select a single engine set `ENGINE=chromium` or `ENGINE=webkit`. The suite covers scroll thresholds, focus, touch, deep links, stable geometry, auto theme, reduced motion, teardown and fallback HTML.
+With the server running and Playwright, Chrome and WebKit already available, run `node tests/check.cjs`. Set `PW` to an existing Playwright module path if needed. To select a single engine set `ENGINE=chromium` or `ENGINE=webkit`. The suite covers scroll thresholds, focus, touch, deep links, stable geometry, auto theme, reduced motion, teardown and fallback HTML. [tests/hosts.cjs](tests/hosts.cjs) adds pages that are unkind to a dock: site styles for `nav`, late sections, a scrolling `body`, a sticky hero, short closing sections. It runs at phone and desktop width in both engines. The recipes above were tried with React 18.3 and 19.2 in Chrome and WebKit, and with Vue 3.5 in Chrome.
 
 ## License
 
