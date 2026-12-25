@@ -16,6 +16,27 @@ function findScroller(hero) {
   return scroller;
 }
 
+// A sticky element reports where it is stuck. Let it return to its place for one measurement, before any paint.
+function unstick(elements) {
+  const seen = new Set();
+  const undo = [];
+  for (let element of elements) {
+    for (; element && !seen.has(element); element = element.parentElement) {
+      seen.add(element);
+      if (getComputedStyle(element).position !== 'sticky') continue;
+      const { style } = element;
+      const before = [style.getPropertyValue('position'), style.getPropertyPriority('position')];
+      const styled = element.hasAttribute('style');
+      style.setProperty('position', 'static', 'important');
+      undo.push(() => {
+        style.setProperty('position', ...before);
+        if (!styled) element.removeAttribute('style');
+      });
+    }
+  }
+  return () => undo.forEach(restore => restore());
+}
+
 export function mountMorphDock(root) {
   if (mounted.has(root)) return mounted.get(root);
   const action = root.querySelector('[data-action]');
@@ -80,6 +101,7 @@ export function mountMorphDock(root) {
     const view = scroller ? scroller.clientHeight : innerHeight;
     const total = (scroller || document.documentElement).scrollHeight;
     if (dirty) {
+      const restick = unstick([hero, ...sections]);
       const start = y - (scroller ? scroller.getBoundingClientRect().top : 0);
       const rect = hero.getBoundingClientRect();
       top = start + rect.top;
@@ -89,6 +111,7 @@ export function mountMorphDock(root) {
         const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
         return [{ link: links[index], y: start + section.getBoundingClientRect().top - margin }];
       }).sort((a, b) => a.y - b.y);
+      restick();
     }
 
     const bottom = y + view >= total - 1;

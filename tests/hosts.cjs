@@ -111,6 +111,30 @@ const cases = {
       }
     }
   },
+
+  async 'a sticky opening section keeps the menu open when the window height changes'(page) {
+    const stuck = 'position:sticky;top:0';
+    const { width, height } = page.viewportSize();
+    for (const body of [
+      section('home', '100vh', stuck) + section('work', '200vh', 'position:relative') + section('contact', '200vh', 'position:relative'),
+      section('home', '100vh', stuck) + section('work', '100vh', stuck) + section('contact', '200vh', stuck),
+      '<div style="height:300vh"><div style="' + stuck + '">' + section('home') + '</div></div>' + section('work') + section('contact'),
+    ]) {
+      await open(page, { body: '<main>' + body + '</main>' + dock() });
+      for (const [ratio, toolbar] of [[.6, 0], [1.1, 64], [1.5, 0], [1.3, 64], [.6, 0]]) {
+        await scroll(page, height * ratio);
+        const before = await page.evaluate(() => scrollY);
+        await page.setViewportSize({ width, height: height - toolbar });
+        await page.waitForTimeout(100);
+        await settle(page);
+        assert.equal((await read(page)).phase, 'menu', `scrolled ${ratio} screens`);
+        if (toolbar) assert.ok(Math.abs(await page.evaluate(() => scrollY) - before) <= 1);
+      }
+      await scroll(page, 0);
+      assert.equal((await read(page)).phase, 'action');
+      assert.equal(await page.evaluate(() => [...document.querySelectorAll('section')].filter(element => element.style.position === 'static').length), 0);
+    }
+  },
 };
 
 module.exports = async function hosts(browser, context, baseURL) {
