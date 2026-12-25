@@ -1,13 +1,13 @@
 const mounted = new WeakMap();
 
 // The section a link leads to if it is on this page. Accepts #work, /#work and full addresses.
-function findSection(link) {
+function findSection(link, find) {
   const here = link.getAttribute('href').startsWith('#')
     || link.origin + link.pathname === location.origin + location.pathname;
   const id = here && link.hash.slice(1);
   if (!id) return null;
   try {
-    return document.getElementById(id) || document.getElementById(decodeURIComponent(id));
+    return find(id) || find(decodeURIComponent(id));
   } catch {
     return null; // A stray % is not a valid address.
   }
@@ -59,6 +59,9 @@ export function mountMorphDock(root) {
     throw new Error('Provide a data-action link and a nav with section links.');
   }
 
+  // Inside a shadow root both the sections and the focused element belong to that root.
+  const scope = root.getRootNode();
+  const find = id => scope.getElementById?.(id) || document.getElementById(id);
   const original = links.map(link => link.getAttribute('aria-current'));
   const inert = [action.inert, menu.inert];
   const events = new AbortController();
@@ -79,8 +82,8 @@ export function mountMorphDock(root) {
 
   // Sections can appear, leave or be replaced while the dock stays. Without them it hides and waits.
   function locate() {
-    hero = document.getElementById(root.dataset.hero);
-    sections = links.map(findSection);
+    hero = find(root.dataset.hero);
+    sections = links.map(link => findSection(link, find));
     const found = new Set([hero, ...sections].filter(Boolean));
     for (const element of watched) if (!found.has(element)) resize.unobserve(element);
     for (const element of found) if (!watched.has(element)) resize.observe(element);
@@ -151,12 +154,15 @@ export function mountMorphDock(root) {
     const show = (y - top) / height >= (expanded ? .31 : .40);
     if (show === expanded) return;
     expanded = show;
-    const focus = document.activeElement;
+    const focus = scope.activeElement;
     root.dataset.phase = show ? 'menu' : 'action';
     menu.inert = !show;
     action.inert = show;
     if (show && action.contains(focus)) {
-      (menu.querySelector('[data-focus]') || active || links[0]).focus({ preventScroll: true });
+      for (const link of [menu.querySelector('[data-focus]'), active, ...links]) {
+        link?.focus({ preventScroll: true });
+        if (link && scope.activeElement === link) break; // A hidden link cannot take focus.
+      }
     } else if (!show && menu.contains(focus)) {
       action.focus({ preventScroll: true });
     }

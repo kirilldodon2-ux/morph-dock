@@ -193,6 +193,42 @@ const cases = {
       assert.equal((await read(page)).current, last);
     }
   },
+
+  async 'keyboard focus is never lost when the button turns into a menu'(page) {
+    const focused = () => page.evaluate(() => {
+      const root = window.root || document.querySelector('.morph-dock');
+      return root.getRootNode().activeElement?.textContent.trim();
+    });
+    await open(page, { css: '[data-focus]{display:none!important}', body: three + dock().replace('href="#contact"', 'href="#contact" data-focus') });
+    await page.locator('[data-action]').focus();
+    await scroll(page, await screens(page, 1));
+    assert.equal(await focused(), 'work');
+    await scroll(page, 0);
+    assert.equal(await focused(), 'View work');
+
+    await open(page, { body: '<div id="host"></div>', script: `import { mountMorphDock } from '${src}morph-dock.js';
+      const shadow = document.querySelector('#host').attachShadow({ mode: 'open' });
+      shadow.innerHTML = ${JSON.stringify(`<link rel="stylesheet" href="${src}morph-dock.css">` + three + dock())};
+      window.root = shadow.querySelector('.morph-dock');
+      mountMorphDock(root);
+      root.querySelector('[data-action]').focus();` });
+    await scroll(page, await screens(page, 1));
+    assert.equal(await page.evaluate(() => window.root.dataset.phase), 'menu');
+    assert.equal(await focused(), 'work');
+  },
+
+  async 'the documented scroll-padding keeps focused links above the dock'(page, engine) {
+    const lines = Array.from({ length: 50 }, (_, index) => `<p style="margin:0;height:32px;text-align:center"><a href="/${index}">Link ${index}</a></p>`).join('');
+    await open(page, { css: 'html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}', body: `<section id="home">${lines}</section>` + section('work') + section('contact') + dock() });
+    for (let index = 0; index < 50; index++) {
+      await page.keyboard.press(engine === 'webkit' ? 'Alt+Tab' : 'Tab');
+      await settle(page);
+      const [text, gap] = await page.evaluate(() => [document.activeElement.textContent,
+        document.querySelector('.morph-dock').getBoundingClientRect().top - document.activeElement.getBoundingClientRect().bottom]);
+      assert.equal(text, 'Link ' + index);
+      assert.ok(gap >= 0, `${text} is ${-gap}px under the dock`);
+    }
+  },
 };
 
 module.exports = async function hosts(browser, context, baseURL) {
@@ -203,7 +239,7 @@ module.exports = async function hosts(browser, context, baseURL) {
     const failures = [];
     page.on('pageerror', error => failures.push(error.message));
     try {
-      await run(page);
+      await run(page, browser.browserType().name());
       assert.deepEqual(failures, []);
       if (process.env.REPORT) console.log('  ok   ', name);
     } catch (error) {
