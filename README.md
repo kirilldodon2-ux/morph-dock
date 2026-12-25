@@ -2,7 +2,7 @@
 
 ![Morph Dock — Adaptive Navigation for the Web. An action becomes a section menu with a moving marker.](media/cover.png)
 
-**A skill for Claude Code, Codex, Cursor and other AI agents, and a plain web component without one.** A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
+**A skill for Claude Code, Codex, Cursor, Antigravity, Copilot, Gemini CLI and other AI agents, and a plain web component without one.** A floating call to action becomes a bottom navigation bar as the reader scrolls. Both states share one footprint. Works with plain HTML, CSS and JavaScript, with no build step or runtime dependencies.
 
 **[Try the live demo](https://kirilldodon2-ux.github.io/morph-dock/)** · [Download the standalone demo](https://github.com/kirilldodon2-ux/morph-dock/releases/download/v1.0.0/morph-dock.html) · [Agent instructions](skills/morph-dock/SKILL.md) · [Minimal example](skills/morph-dock/examples/minimal.html) · [Interactive study](index.html) · [Browser checks](tests/check.cjs) · [The room of things ↗](https://dodon.one/)
 
@@ -35,6 +35,7 @@ It needs Node 22 and asks which of your agents should get the skill. Then ask yo
 | Claude Code | `.claude/skills/morph-dock/` |
 | Codex | `.agents/skills/morph-dock/` |
 | Cursor | `.agents/skills/morph-dock/` or `.cursor/skills/morph-dock/` |
+| Antigravity, GitHub Copilot, Gemini CLI, OpenCode, Windsurf | `.agents/skills/morph-dock/` |
 | Claude app | add `morph-dock.zip` from the [latest release](https://github.com/kirilldodon2-ux/morph-dock/releases/latest) in the skills settings |
 | Other agents with skills | the folder named in their documentation |
 | Local models and anything else | anywhere, then say "Read morph-dock/SKILL.md and follow it" |
