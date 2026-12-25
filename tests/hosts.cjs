@@ -91,6 +91,26 @@ const cases = {
       assert.equal(await page.locator('.morph-dock [inert], .md-marker, [data-phase]').count(), 0);
     }
   },
+
+  async 'the dock follows body or an inner element when that is what scrolls'(page) {
+    const main = '<main>' + three + '</main>' + dock();
+    for (const [selector, css] of [
+      ['body', 'html,body{height:100%;overflow-x:hidden}'],
+      ['main', 'main{height:100vh;overflow-y:auto}'],
+      ['main', 'header{height:90px}main{height:calc(100vh - 90px);overflow-y:auto}'],
+      ['html', 'main{overflow-x:hidden}main::after{content:"";position:absolute;height:20px}'],
+    ]) {
+      await open(page, { css, body: (css.startsWith('header') ? '<header></header>' : '') + main });
+      const go = async ratio => {
+        await page.evaluate(([selector, ratio]) => document.querySelector(selector).scrollTo(0, document.querySelector('#home').offsetHeight * ratio), [selector, ratio]);
+        await settle(page);
+        return read(page);
+      };
+      for (const [ratio, phase, current] of [[0, 'action', 'home'], [.38, 'action', 'home'], [.41, 'menu', 'home'], [1, 'menu', 'work'], [9, 'menu', 'contact'], [.35, 'menu', 'home'], [.30, 'action', 'home']]) {
+        assert.deepEqual(await go(ratio), { phase, current }, `${css} at ${ratio}`);
+      }
+    }
+  },
 };
 
 module.exports = async function hosts(browser, context, baseURL) {

@@ -1,5 +1,21 @@
 const mounted = new WeakMap();
 
+// The ancestor of the opening section with the longest scroll. Null stands for the window.
+function findScroller(hero) {
+  const page = document.documentElement;
+  const bodyScrolls = getComputedStyle(page).overflowY !== 'visible';
+  let scroller = null;
+  let longest = page.scrollHeight - innerHeight;
+  for (let element = hero.parentElement; element && element !== page; element = element.parentElement) {
+    if (element === document.body && !bodyScrolls) continue;
+    const length = element.scrollHeight - element.clientHeight;
+    if (length <= longest || !/auto|scroll/.test(getComputedStyle(element).overflowY)) continue;
+    scroller = element;
+    longest = length;
+  }
+  return scroller;
+}
+
 export function mountMorphDock(root) {
   if (mounted.has(root)) return mounted.get(root);
   const action = root.querySelector('[data-action]');
@@ -21,7 +37,7 @@ export function mountMorphDock(root) {
 
   let frame, timer, active, expanded;
   let dirty = true;
-  let hero, sections, top, height, stops;
+  let hero, sections, scroller, top, height, stops;
   const watched = new Set();
   const resize = new ResizeObserver(refresh);
   const arrivals = new MutationObserver(refresh);
@@ -59,20 +75,24 @@ export function mountMorphDock(root) {
   function update() {
     frame = 0;
     if (dirty && !locate()) return;
-    const y = window.scrollY;
+    if (dirty) scroller = findScroller(hero);
+    const y = scroller ? scroller.scrollTop : window.scrollY;
+    const view = scroller ? scroller.clientHeight : innerHeight;
+    const total = (scroller || document.documentElement).scrollHeight;
     if (dirty) {
+      const start = y - (scroller ? scroller.getBoundingClientRect().top : 0);
       const rect = hero.getBoundingClientRect();
-      top = rect.top + y;
+      top = start + rect.top;
       height = Math.max(1, rect.height);
       stops = sections.flatMap((section, index) => {
         if (!section || !links[index].offsetWidth || !section.getClientRects().length) return [];
         const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-        return [{ link: links[index], y: y + section.getBoundingClientRect().top - margin }];
+        return [{ link: links[index], y: start + section.getBoundingClientRect().top - margin }];
       }).sort((a, b) => a.y - b.y);
     }
 
-    const bottom = y + innerHeight >= document.documentElement.scrollHeight - 1;
-    const line = y + innerHeight * .34;
+    const bottom = y + view >= total - 1;
+    const line = y + view * .34;
     const current = bottom ? stops.at(-1) : stops.findLast(stop => stop.y <= line) || stops[0];
     const next = current?.link;
     if (next !== active || dirty) {
@@ -109,6 +129,10 @@ export function mountMorphDock(root) {
     dirty = true;
     schedule();
   }
+  function onScroll({ target }) {
+    if (target !== (scroller || document) && target.contains(hero)) dirty = true;
+    schedule();
+  }
   function syncTheme() {
     clearTimeout(timer);
     delete root.dataset.tone;
@@ -128,7 +152,7 @@ export function mountMorphDock(root) {
   for (const element of [document.body, menu, ...links]) resize.observe(element);
   const themes = new MutationObserver(syncTheme);
   themes.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  window.addEventListener('scroll', schedule, { ...options, passive: true });
+  document.addEventListener('scroll', onScroll, { ...options, capture: true, passive: true });
   window.addEventListener('resize', refresh, options);
   window.addEventListener('pageshow', refresh, options);
   window.addEventListener('focus', syncTheme, options);
