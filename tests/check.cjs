@@ -1,6 +1,7 @@
 // Run against a static server with an existing Playwright installation.
 const { chromium, webkit, devices } = require(process.env.PW || 'playwright');
 const assert = require('node:assert/strict');
+const hosts = require('./hosts.cjs');
 
 const base = process.argv[2] || 'http://127.0.0.1:8000/';
 const profiles = [
@@ -93,6 +94,9 @@ async function check(page, mobile) {
       const plain = await browser.newPage({ ...context, javaScriptEnabled: false });
       await plain.goto(base);
       assert.equal(await plain.getByRole('navigation').getByRole('link').count(), 4);
+      for (const [, , size] of profiles) {
+        await hosts(browser, { viewport: size.viewport, hasTouch: size.hasTouch, isMobile: size.isMobile }, base);
+      }
       console.log(engine.name(), 'PASS');
     } finally { await browser.close(); }
   }

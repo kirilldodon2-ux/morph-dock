@@ -51,7 +51,15 @@
   display: flex;
   padding: var(--md-inset);
   position: relative;
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
+.morph-dock nav { flex-flow: row; align-items: stretch; gap: 0; }
 .morph-dock a {
   display: flex;
   color: inherit;
@@ -78,8 +86,13 @@
 }
 .morph-dock a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .morph-dock svg { width: 20px; height: 20px; flex: none; }
+.morph-dock :is(nav a, [data-action]) { color: inherit; text-decoration: none; }
+.morph-dock nav a { margin: 0; padding: 0; border: 0; background: none; }
 .morph-dock .md-marker {
   position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
   top: 0;
   left: 0;
   background: var(--md-mark);

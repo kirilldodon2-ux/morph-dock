@@ -1,0 +1,80 @@
+// Host pages that once broke the dock. check.cjs runs every case in each engine, at phone and desktop width.
+const assert = require('node:assert/strict');
+
+const src = '/skills/morph-dock/src/';
+const section = (id, height = '100vh', style = '') => `<section id="${id}" style="min-height:${height};${style}">${id}</section>`;
+const three = section('home') + section('work') + section('contact');
+const names = ['home', 'work', 'contact'];
+const dock = (links = names.map(name => '#' + name), attributes = 'data-hero="home"') => `<div class="morph-dock" ${attributes}>
+  <a data-action href="#work"><span>View work</span></a>
+  <nav aria-label="Sections">${links.map(href => `<a href="${href}">${href.split('#')[1]}</a>`).join('')}</nav>
+</div>`;
+const mount = `import { mountMorphDock } from '${src}morph-dock.js';
+  window.unmount = mountMorphDock(document.querySelector('.morph-dock'));`;
+
+const settle = page => page.evaluate(() => new Promise(resolve =>
+  requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+async function open(page, { css = '', body, script = mount, hash = '' }) {
+  await page.unroute('**/host.html*');
+  await page.route('**/host.html*', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en">
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Host page</title>
+    <link rel="stylesheet" href="${src}morph-dock.css"><style>body{margin:0}section{box-sizing:border-box}${css}</style>
+    ${body}<script type="module">${script}\nwindow.ready = true;</script></html>` }));
+  await page.goto('about:blank');
+  await page.goto('host.html' + hash);
+  await page.waitForFunction(() => window.ready);
+  await settle(page);
+}
+async function scroll(page, top) {
+  await page.evaluate(top => scrollTo({ top, behavior: 'instant' }), top);
+  await settle(page);
+}
+const screens = (page, count) => page.evaluate(count => innerHeight * count, count);
+const read = page => page.evaluate(() => {
+  const root = document.querySelector('.morph-dock');
+  return { phase: root.dataset.phase, current: [...root.querySelectorAll('[aria-current]')].map(link => link.textContent.trim()).join() };
+});
+
+const cases = {
+  async 'site styles for nav and links stay out of the dock'(page) {
+    const look = async css => {
+      await open(page, { css, body: three + dock() });
+      await scroll(page, await screens(page, 1));
+      await page.waitForTimeout(500);
+      return page.evaluate(() => {
+        const box = selector => { const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect(); return [x, y, width, height]; };
+        const nav = getComputedStyle(document.querySelector('.morph-dock nav'));
+        const link = getComputedStyle(document.querySelector('.morph-dock nav a'));
+        return { boxes: ['.morph-dock', '.morph-dock nav', '[data-action]', '.md-marker', '[aria-current]'].map(box),
+          nav: [nav.backgroundColor, nav.borderBottomWidth, nav.boxShadow], link: [link.color, link.textDecorationLine] };
+      });
+    };
+    const plain = await look('');
+    for (const css of [
+      'nav{height:80px;margin:20px;background:#222;border-bottom:4px solid red;box-shadow:0 2px 9px #000}',
+      'nav{position:fixed;top:0;left:0;width:100%;flex-direction:column;align-items:center;gap:24px}',
+      'nav a{margin:0 10px;padding:12px 24px;border-bottom:2px solid red}nav a:link{color:red;text-decoration:underline}',
+    ]) assert.deepEqual(await look(css), plain, css);
+    // A site may restyle the label, but the marker still has to cover its link.
+    const [, , , marker, link] = (await look('span{display:inline-block;margin:10px;padding:10px;border:1px solid red}')).boxes;
+    marker.forEach((value, index) => assert.ok(Math.abs(value - link[index]) <= 1));
+  },
+};
+
+module.exports = async function hosts(browser, context, baseURL) {
+  for (const [name, run] of Object.entries(cases)) {
+    if (process.env.CASE && !name.includes(process.env.CASE)) continue;
+    const page = await browser.newPage({ ...context, baseURL });
+    page.setDefaultTimeout(5000);
+    const failures = [];
+    page.on('pageerror', error => failures.push(error.message));
+    try {
+      await run(page);
+      assert.deepEqual(failures, []);
+      if (process.env.REPORT) console.log('  ok   ', name);
+    } catch (error) {
+      if (!process.env.REPORT) throw new Error(name + ': ' + error.message, { cause: error });
+      console.log('  FAIL ', name);
+    } finally { await page.close(); }
+  }
+};
