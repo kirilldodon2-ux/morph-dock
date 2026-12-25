@@ -13,13 +13,16 @@ function findSection(link, find) {
   }
 }
 
+// One step up, out of a shadow root too.
+const parentOf = element => element.parentElement || element.getRootNode().host;
+
 // The ancestor of the opening section with the longest scroll. Null stands for the window.
 function findScroller(hero) {
   const page = document.documentElement;
   const bodyScrolls = getComputedStyle(page).overflowY !== 'visible';
   let scroller = null;
   let longest = page.scrollHeight - innerHeight;
-  for (let element = hero.parentElement; element && element !== page; element = element.parentElement) {
+  for (let element = parentOf(hero); element && element !== page; element = parentOf(element)) {
     if (element === document.body && !bodyScrolls) continue;
     const length = element.scrollHeight - element.clientHeight;
     if (length <= longest || !/auto|scroll/.test(getComputedStyle(element).overflowY)) continue;
@@ -33,20 +36,22 @@ function findScroller(hero) {
 function unstick(elements) {
   const seen = new Set();
   const undo = [];
-  for (let element of elements) {
-    for (; element && !seen.has(element); element = element.parentElement) {
-      seen.add(element);
-      if (getComputedStyle(element).position !== 'sticky') continue;
-      const { style } = element;
-      const before = [style.getPropertyValue('position'), style.getPropertyPriority('position')];
-      const styled = element.hasAttribute('style');
-      style.setProperty('position', 'static', 'important');
-      undo.push(() => {
-        style.setProperty('position', ...before);
-        if (!styled) element.removeAttribute('style');
-      });
-    }
+  function release(element) {
+    if (!element || seen.has(element)) return;
+    seen.add(element);
+    release(parentOf(element));
+    if (getComputedStyle(element).position !== 'sticky') return;
+    const { style } = element;
+    const before = [style.getPropertyValue('position'), style.getPropertyPriority('position')];
+    const styled = element.hasAttribute('style');
+    style.setProperty('position', 'static', 'important');
+    undo.push(() => {
+      style.setProperty('position', ...before);
+      // Asking first makes Chrome and WebKit write the pending style="" that has to go.
+      if (!styled && element.hasAttribute('style')) element.removeAttribute('style');
+    });
   }
+  elements.forEach(release);
   return () => undo.forEach(restore => restore());
 }
 
@@ -59,9 +64,9 @@ export function mountMorphDock(root) {
     throw new Error('Provide a data-action link and a nav with section links.');
   }
 
-  // Inside a shadow root both the sections and the focused element belong to that root.
-  const scope = root.getRootNode();
-  const find = id => scope.getElementById?.(id) || document.getElementById(id);
+  // Inside a shadow root the sections, the scroll events and the focused element belong to that root.
+  const scope = () => root.getRootNode();
+  const find = id => scope().getElementById?.(id) || document.getElementById(id);
   const original = links.map(link => link.getAttribute('aria-current'));
   const inert = [action.inert, menu.inert];
   const events = new AbortController();
@@ -74,7 +79,7 @@ export function mountMorphDock(root) {
 
   let frame, timer, active, expanded;
   let dirty = true;
-  let hero, sections, scroller, top, height, total, end, picked, atEnd;
+  let hero, sections, scroller, top, height, total, end, picked, atEnd, fresh;
   let stops = [];
   const watched = new Set();
   const resize = new ResizeObserver(refresh);
@@ -86,7 +91,11 @@ export function mountMorphDock(root) {
     sections = links.map(link => findSection(link, find));
     const found = new Set([hero, ...sections].filter(Boolean));
     for (const element of watched) if (!found.has(element)) resize.unobserve(element);
-    for (const element of found) if (!watched.has(element)) resize.observe(element);
+    for (const element of found) {
+      if (watched.has(element)) continue;
+      resize.observe(element);
+      fresh = true;
+    }
     watched.clear();
     found.forEach(element => watched.add(element));
 
@@ -104,7 +113,7 @@ export function mountMorphDock(root) {
       action.inert = menu.inert = true;
       active?.removeAttribute('aria-current');
       active = expanded = undefined;
-      arrivals.observe(document, { childList: true, subtree: true });
+      for (const tree of [document, scope()]) arrivals.observe(tree, { childList: true, subtree: true });
     }
     return false;
   }
@@ -122,7 +131,8 @@ export function mountMorphDock(root) {
     if (dirty) {
       const restick = unstick([hero, ...sections]);
       const start = y - (scroller ? scroller.getBoundingClientRect().top : 0);
-      const padding = parseFloat(getComputedStyle(scroller || document.documentElement).scrollPaddingTop) || 0;
+      const value = getComputedStyle(scroller || document.documentElement).scrollPaddingTop;
+      const padding = (parseFloat(value) || 0) * (value.endsWith('%') ? view / 100 : 1);
       const rect = hero.getBoundingClientRect();
       top = start + rect.top;
       height = Math.max(1, rect.height);
@@ -132,6 +142,8 @@ export function mountMorphDock(root) {
         return [{ link: links[index], y: start + section.getBoundingClientRect().top - margin - padding }];
       }).sort((a, b) => a.y - b.y);
       restick();
+      if (fresh) pick(location.hash);
+      fresh = false;
     }
 
     const bottom = end > 0 && y >= end - 1;
@@ -156,14 +168,14 @@ export function mountMorphDock(root) {
     const show = (y - top) / height >= (expanded ? .31 : .40);
     if (show === expanded) return;
     expanded = show;
-    const focus = scope.activeElement;
+    const focus = scope().activeElement;
     root.dataset.phase = show ? 'menu' : 'action';
     menu.inert = !show;
     action.inert = show;
     if (show && action.contains(focus)) {
       for (const link of [menu.querySelector('[data-focus]'), active, ...links]) {
         link?.focus({ preventScroll: true });
-        if (link && scope.activeElement === link) break; // A hidden link cannot take focus.
+        if (link && scope().activeElement === link) break; // A hidden link cannot take focus.
       }
     } else if (!show && menu.contains(focus)) {
       action.focus({ preventScroll: true });
@@ -176,8 +188,13 @@ export function mountMorphDock(root) {
   // Short closing sections cannot reach the top of the screen. At the end of the page the chosen one wins.
   function pick(hash) {
     const stop = hash && stops.find(({ link }) => link.hash === hash);
-    if (stop && stop.y >= end - 1) picked = stop.link;
+    if (stop?.y >= end - 1) picked = stop.link;
+    else if (stop) drop();
     schedule();
+  }
+  // Until the end is reached, another choice or the reader's own scrolling cancels it.
+  function drop() {
+    if (!atEnd) picked = null;
   }
   function refresh() {
     dirty = true;
@@ -202,14 +219,16 @@ export function mountMorphDock(root) {
   root.setAttribute('data-ready', '');
   syncTheme();
   update();
-  pick(location.hash);
   const enable = requestAnimationFrame(() => root.setAttribute('data-motion', ''));
   for (const element of [document.body, menu, ...links]) resize.observe(element);
   const themes = new MutationObserver(syncTheme);
   themes.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
-  document.addEventListener('scroll', onScroll, { ...options, capture: true, passive: true });
+  for (const tree of [document, scope()]) {
+    tree.addEventListener('scroll', onScroll, { ...options, capture: true, passive: true });
+  }
   root.addEventListener('click', event => pick(event.target.closest('a')?.hash), options);
   window.addEventListener('hashchange', () => pick(location.hash), options);
+  for (const type of ['wheel', 'touchmove']) window.addEventListener(type, drop, { ...options, passive: true });
   window.addEventListener('resize', refresh, options);
   window.addEventListener('pageshow', refresh, options);
   window.addEventListener('focus', syncTheme, options);

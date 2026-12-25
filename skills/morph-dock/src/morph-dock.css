@@ -52,6 +52,9 @@
   display: flex;
   padding: var(--md-inset);
   position: relative;
+}
+/* Site rules for plain nav and nav a stay out. Your own .morph-dock nav and .morph-dock a rules still win. */
+.morph-dock nav {
   inset: auto;
   width: auto;
   height: auto;
@@ -59,8 +62,12 @@
   border: 0;
   background: none;
   box-shadow: none;
+  transform: none;
+  flex-flow: row;
+  align-items: stretch;
+  gap: 0;
 }
-.morph-dock nav { flex-flow: row; align-items: stretch; gap: 0; }
+.morph-dock :where(nav) a { margin: 0; padding: 0; border: 0; background: none; }
 .morph-dock a {
   display: flex;
   color: inherit;
@@ -87,8 +94,6 @@
 }
 .morph-dock a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 .morph-dock svg { width: 20px; height: 20px; flex: none; }
-.morph-dock :is(nav a, [data-action]) { color: inherit; text-decoration: none; }
-.morph-dock nav a { margin: 0; padding: 0; border: 0; background: none; }
 .morph-dock .md-marker {
   position: absolute;
   margin: 0;

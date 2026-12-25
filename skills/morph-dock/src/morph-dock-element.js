@@ -5,6 +5,7 @@ import { mountMorphDock } from './morph-dock.js';
 if (globalThis.customElements && !customElements.get('morph-dock')) {
   customElements.define('morph-dock', class extends HTMLElement {
     #unmount;
+    #parts = [];
     #changes = new MutationObserver(() => this.#mount());
 
     connectedCallback() {
@@ -13,21 +14,25 @@ if (globalThis.customElements && !customElements.get('morph-dock')) {
     }
 
     disconnectedCallback() {
+      this.#changes.disconnect();
       this.#stop();
     }
 
+    // A new label or badge changes nothing here. Another action, menu, link or address starts the dock again.
     #mount() {
+      const links = [...this.querySelectorAll('nav a[href]')];
+      const parts = [this.querySelector('[data-action]'), this.querySelector('nav'), this.dataset.hero,
+        ...links, ...links.map(link => link.getAttribute('href'))];
+      if (this.#unmount && parts.length === this.#parts.length && parts.every((part, index) => part === this.#parts[index])) return;
       this.#stop();
-      if (this.querySelector('[data-action]') && this.querySelector('nav a[href]')) {
-        this.#unmount = mountMorphDock(this);
-      }
+      this.#parts = parts;
+      if (parts[0] && links.length) this.#unmount = mountMorphDock(this);
       this.#changes.observe(this, {
         childList: true, subtree: true, attributes: true, attributeFilter: ['href', 'data-hero'],
       });
     }
 
     #stop() {
-      this.#changes.disconnect();
       this.#unmount?.();
       this.#unmount = null;
     }

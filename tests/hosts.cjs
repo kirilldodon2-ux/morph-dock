@@ -52,12 +52,19 @@ const cases = {
     const plain = await look('');
     for (const css of [
       'nav{height:80px;margin:20px;background:#222;border-bottom:4px solid red;box-shadow:0 2px 9px #000}',
-      'nav{position:fixed;top:0;left:0;width:100%;flex-direction:column;align-items:center;gap:24px}',
-      'nav a{margin:0 10px;padding:12px 24px;border-bottom:2px solid red}nav a:link{color:red;text-decoration:underline}',
+      'nav{position:fixed;top:0;left:50%;width:100%;transform:translateX(-50%);flex-direction:column;align-items:center;gap:24px}',
+      'nav a{margin:0 10px;padding:12px 24px;border-bottom:2px solid red;background:#222;color:red;text-decoration:underline}',
     ]) assert.deepEqual(await look(css), plain, css);
     // A site may restyle the label, but the marker still has to cover its link.
     const [, , , marker, link] = (await look('span{display:inline-block;margin:10px;padding:10px;border:1px solid red}')).boxes;
     marker.forEach((value, index) => assert.ok(Math.abs(value - link[index]) <= 1));
+
+    // Styles written for the dock itself, and a button class on the action, still win.
+    await open(page, { css: '.btn{background:#00f;border:3px solid red}.morph-dock a{color:#0f0;padding:4px}.morph-dock nav{background:#0ff}', body: three + dock().replace('data-action', 'data-action class="btn"') });
+    assert.deepEqual(await page.evaluate(() => {
+      const [action, nav, link] = ['[data-action]', '.morph-dock nav', '.morph-dock nav a'].map(selector => getComputedStyle(document.querySelector(selector)));
+      return [action.backgroundColor, action.borderTopWidth, action.color, nav.backgroundColor, link.color, link.paddingTop];
+    }), ['rgb(0, 0, 255)', '3px', 'rgb(0, 255, 0)', 'rgb(0, 255, 255)', 'rgb(0, 255, 0)', '4px']);
   },
 
   async 'sections that arrive late or are rendered again are picked up'(page) {
@@ -128,9 +135,9 @@ const cases = {
     for (const body of [
       section('home', '100vh', stuck) + section('work', '200vh', 'position:relative') + section('contact', '200vh', 'position:relative'),
       section('home', '100vh', stuck) + section('work', '100vh', stuck) + section('contact', '200vh', stuck),
-      '<div style="height:300vh"><div style="' + stuck + '">' + section('home') + '</div></div>' + section('work') + section('contact'),
+      '<div style="height:300vh"><div class="stuck">' + section('home') + '</div></div>' + section('work') + section('contact'),
     ]) {
-      await open(page, { body: '<main>' + body + '</main>' + dock() });
+      await open(page, { css: '.stuck{' + stuck + '}', body: '<main>' + body + '</main>' + dock() });
       for (const [ratio, toolbar] of [[.6, 0], [1.1, 64], [1.5, 0], [1.3, 64], [.6, 0]]) {
         await scroll(page, height * ratio);
         const before = await page.evaluate(() => scrollY);
@@ -142,7 +149,7 @@ const cases = {
       }
       await scroll(page, 0);
       assert.equal((await read(page)).phase, 'action');
-      assert.equal(await page.evaluate(() => [...document.querySelectorAll('section')].filter(element => element.style.position === 'static').length), 0);
+      assert.equal(await page.locator('[style*=static], .stuck[style]').count(), 0);
     }
   },
 
@@ -165,6 +172,29 @@ const cases = {
     await open(page, { body: short + dock(links), hash: '#faq' });
     assert.deepEqual(await read(page), { phase: 'menu', current: 'faq' });
 
+    // The page is rendered after the dock, then the router scrolls to the address.
+    await open(page, { body: '<main></main>' + dock(links), hash: '#faq' });
+    await page.evaluate(html => { document.querySelector('main').innerHTML = html; }, short);
+    await settle(page);
+    await page.evaluate(() => document.querySelector('#faq').scrollIntoView());
+    await settle(page);
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'faq' });
+
+    // A choice that never arrived does not come back at the end of the page.
+    for (const leave of ['work', 'wheel']) {
+      await open(page, { css: 'html{scroll-behavior:smooth}', body: short + dock(links) });
+      await scroll(page, await screens(page, 1));
+      await page.evaluate(async leave => {
+        document.querySelector('nav a[href="#faq"]').click();
+        await new Promise(resolve => addEventListener('hashchange', resolve, { once: true }));
+        scrollTo({ top: scrollY, behavior: 'instant' });
+        if (leave === 'work') document.querySelector('nav a[href="#work"]').click();
+        else dispatchEvent(new WheelEvent('wheel'));
+      }, leave);
+      await scroll(page, await screens(page, 9));
+      assert.equal((await read(page)).current, 'contact', 'after ' + leave);
+    }
+
     // A block without a link grows and body keeps its height.
     await open(page, { css: 'html,body{height:100%}', body: section('home') + '<div id="late"></div>' + section('work') + section('contact') + dock() });
     await scroll(page, await screens(page, .7));
@@ -174,6 +204,9 @@ const cases = {
 
     // The site keeps room for its header with scroll-padding.
     await open(page, { css: 'html{scroll-padding-top:45vh}', body: section('home') + section('work', '150vh') + section('contact', '150vh') + dock() });
+    await scroll(page, await screens(page, 1));
+    await choose('contact');
+    await open(page, { css: 'html{scroll-padding-top:45%}', body: section('home') + section('work', '150vh') + section('contact', '150vh') + dock() });
     await scroll(page, await screens(page, 1));
     await choose('contact');
   },
@@ -225,11 +258,46 @@ const cases = {
     await scroll(page, await screens(page, 1));
     assert.equal(await page.evaluate(() => window.root.dataset.phase), 'menu');
     assert.equal(await focused(), 'work');
+
+    await open(page, { body: three, script: `import { mountMorphDock } from '${src}morph-dock.js';
+      const template = document.createElement('template');
+      template.innerHTML = ${JSON.stringify(dock())};
+      const root = template.content.firstChild.cloneNode(true);
+      mountMorphDock(root);
+      document.body.append(root);
+      root.querySelector('[data-action]').focus();` });
+    await scroll(page, await screens(page, 1));
+    assert.equal(await focused(), 'work');
   },
 
-  async 'the documented scroll-padding keeps focused links above the dock'(page, engine) {
+  async 'a whole page inside a shadow root works, with its own scroll and late sections'(page) {
+    await open(page, { css: 'html,body{height:100%}', body: '<div id="host"></div>', script: `import { mountMorphDock } from '${src}morph-dock.js';
+      const shadow = document.querySelector('#host').attachShadow({ mode: 'open' });
+      shadow.innerHTML = ${JSON.stringify(`<link rel="stylesheet" href="${src}morph-dock.css"><main style="height:100vh;overflow-y:auto"></main>` + dock())};
+      window.root = shadow.querySelector('.morph-dock');
+      window.main = shadow.querySelector('main');
+      mountMorphDock(root);` });
+    await page.evaluate(html => { window.main.innerHTML = html; }, three);
+    await settle(page);
+    for (const [ratio, phase, current] of [[0, 'action', 'home'], [1, 'menu', 'work'], [2, 'menu', 'contact'], [0, 'action', 'home']]) {
+      await page.evaluate(ratio => window.main.scrollTo(0, innerHeight * ratio), ratio);
+      await settle(page);
+      assert.deepEqual(await page.evaluate(() => [window.root.dataset.phase, window.root.querySelector('[aria-current]').textContent]), [phase, current]);
+    }
+  },
+
+  async 'the scroll-padding of the examples keeps focused links above the dock'(page, engine) {
+    let padding;
+    for (const address of ['', 'skills/morph-dock/examples/minimal.html', 'skills/morph-dock/examples/tag.html']) {
+      await page.goto('./' + address);
+      await page.waitForSelector('[data-phase]');
+      let room;
+      [padding, room] = await page.evaluate(() => [getComputedStyle(document.documentElement).scrollPaddingBottom,
+        innerHeight - document.querySelector('.morph-dock').getBoundingClientRect().top]);
+      assert.ok(parseFloat(padding) >= room, address);
+    }
     const lines = Array.from({ length: 50 }, (_, index) => `<p style="margin:0;height:32px;text-align:center"><a href="/${index}">Link ${index}</a></p>`).join('');
-    await open(page, { css: 'html{scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom))}', body: `<section id="home">${lines}</section>` + section('work') + section('contact') + dock() });
+    await open(page, { css: `html{scroll-padding-bottom:${padding}}`, body: `<section id="home">${lines}</section>` + section('work') + section('contact') + dock() });
     for (let index = 0; index < 50; index++) {
       await page.keyboard.press(engine === 'webkit' ? 'Alt+Tab' : 'Tab');
       await settle(page);
@@ -263,6 +331,15 @@ const cases = {
     assert.deepEqual(await read(page), { phase: 'menu', current: 'team' });
     assert.equal(await page.locator('.md-marker').count(), 1);
 
+    // A new label is not a new dock: between the two thresholds the menu stays open.
+    await scroll(page, await screens(page, .35));
+    assert.equal((await read(page)).phase, 'menu');
+    await page.evaluate(() => { document.querySelector('nav a').innerHTML = 'home <b>3</b>'; });
+    await settle(page);
+    assert.equal((await read(page)).phase, 'menu');
+    assert.ok(await page.evaluate(() => document.querySelector('morph-dock').hasAttribute('data-motion')));
+    await scroll(page, await screens(page, 3));
+
     // Removed and returned elsewhere, then built from scratch with children added last.
     await page.evaluate(() => { window.tag = document.querySelector('morph-dock'); window.tag.remove(); });
     assert.deepEqual(await page.evaluate(() => [window.tag.querySelectorAll('[inert], .md-marker, [aria-current]').length, 'phase' in window.tag.dataset]), [0, false]);
@@ -282,6 +359,7 @@ const cases = {
 };
 
 module.exports = async function hosts(browser, context, baseURL) {
+  let failed = 0;
   for (const [name, run] of Object.entries(cases)) {
     if (process.env.CASE && !name.includes(process.env.CASE)) continue;
     const page = await browser.newPage({ ...context, baseURL });
@@ -294,7 +372,9 @@ module.exports = async function hosts(browser, context, baseURL) {
       if (process.env.REPORT) console.log('  ok   ', name);
     } catch (error) {
       if (!process.env.REPORT) throw new Error(name + ': ' + error.message, { cause: error });
-      console.log('  FAIL ', name);
+      failed++;
+      console.log('  FAIL ', name + ': ' + error.message);
     } finally { await page.close(); }
   }
+  if (failed) throw new Error(failed + ' host page cases failed');
 };
