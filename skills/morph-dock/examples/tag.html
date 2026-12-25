@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Morph Dock · Tag example</title>
+<link rel="stylesheet" href="../src/morph-dock.css">
+<script type="module" src="../src/morph-dock-element.js"></script>
+<style>
+  html { scroll-padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  body { margin: 0; font: 1.25rem system-ui; }
+  section { min-height: 100svh; padding: 6vw; }
+  section:nth-child(even) { background: #cdd7fb; }
+</style>
+<section id="home">Scroll down or use the action below.</section>
+<section id="work">Work</section>
+<section id="contact">Contact</section>
+<morph-dock data-hero="home" data-theme="auto">
+  <a data-action href="#work"><span>View work</span></a>
+  <nav aria-label="Sections">
+    <a href="#home">Home</a>
+    <a href="#work" data-focus>Work</a>
+    <a href="#contact">Contact</a>
+  </nav>
+</morph-dock>
+</html>

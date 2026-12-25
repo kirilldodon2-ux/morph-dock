@@ -229,6 +229,46 @@ const cases = {
       assert.ok(gap >= 0, `${text} is ${-gap}px under the dock`);
     }
   },
+
+  async 'the tag starts, follows its links and cleans up by itself'(page) {
+    await page.goto('skills/morph-dock/examples/tag.html#work');
+    await page.waitForSelector('morph-dock[data-phase=menu] [aria-current][href="#work"]');
+
+    const tag = dock().replace('<div', '<morph-dock').replace('</div>', '</morph-dock>');
+    await open(page, { body: three + tag, script: `await import('${src}morph-dock-element.js');` });
+    await scroll(page, await screens(page, 1));
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'work' });
+
+    // A framework renders another set of links, one at a time.
+    await page.evaluate(html => {
+      document.querySelector('section:last-of-type').insertAdjacentHTML('afterend', html);
+      const link = document.querySelector('nav a').cloneNode();
+      link.href = '#team';
+      link.textContent = 'team';
+      document.querySelector('nav').append(link);
+      document.querySelector('nav a[href="#work"]').remove();
+    }, section('team', '200vh'));
+    await settle(page);
+    await scroll(page, await screens(page, 3));
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'team' });
+    assert.equal(await page.locator('.md-marker').count(), 1);
+
+    // Removed and returned elsewhere, then built from scratch with children added last.
+    await page.evaluate(() => { window.tag = document.querySelector('morph-dock'); window.tag.remove(); });
+    assert.deepEqual(await page.evaluate(() => [window.tag.querySelectorAll('[inert], .md-marker, [aria-current]').length, 'phase' in window.tag.dataset]), [0, false]);
+    await page.evaluate(() => document.body.prepend(window.tag));
+    await settle(page);
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'team' });
+    await page.evaluate(() => {
+      const fresh = document.createElement('morph-dock');
+      fresh.dataset.hero = 'home';
+      const children = [...window.tag.children];
+      window.tag.replaceWith(fresh);
+      fresh.append(...children);
+    });
+    await settle(page);
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'team' });
+  },
 };
 
 module.exports = async function hosts(browser, context, baseURL) {
