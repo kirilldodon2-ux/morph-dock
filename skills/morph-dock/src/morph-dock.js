@@ -1,5 +1,18 @@
 const mounted = new WeakMap();
 
+// The section a link leads to if it is on this page. Accepts #work, /#work and full addresses.
+function findSection(link) {
+  const here = link.getAttribute('href').startsWith('#')
+    || link.origin + link.pathname === location.origin + location.pathname;
+  const id = here && link.hash.slice(1);
+  if (!id) return null;
+  try {
+    return document.getElementById(id) || document.getElementById(decodeURIComponent(id));
+  } catch {
+    return null; // A stray % is not a valid address.
+  }
+}
+
 // The ancestor of the opening section with the longest scroll. Null stands for the window.
 function findScroller(hero) {
   const page = document.documentElement;
@@ -67,10 +80,7 @@ export function mountMorphDock(root) {
   // Sections can appear, leave or be replaced while the dock stays. Without them it hides and waits.
   function locate() {
     hero = document.getElementById(root.dataset.hero);
-    sections = links.map(link => {
-      if (!link.getAttribute('href').startsWith('#')) return null;
-      return document.getElementById(decodeURIComponent(link.hash.slice(1)));
-    });
+    sections = links.map(findSection);
     const found = new Set([hero, ...sections].filter(Boolean));
     for (const element of watched) if (!found.has(element)) resize.unobserve(element);
     for (const element of found) if (!watched.has(element)) resize.observe(element);

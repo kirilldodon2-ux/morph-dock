@@ -175,6 +175,24 @@ const cases = {
     await settle(page);
     assert.deepEqual(await read(page), { phase: 'menu', current: 'work' });
   },
+
+  async 'links may carry the page address, and a broken one does not stop the rest'(page) {
+    await open(page, { body: three + dock() });
+    const address = page.url();
+    for (const links of [
+      names.map(name => '/host.html#' + name),
+      names.map(name => address + '?from=mail#' + name),
+      ['#home', '#work', '#50%', '/other.html#contact'],
+      ['#home', '#work', '#%D0%BE-%D0%BD%D0%B0%D1%81'],
+    ]) {
+      await open(page, { body: section('home') + section('work') + section('contact') + section('о-нас', '200vh') + dock(links) });
+      await scroll(page, await screens(page, 1));
+      assert.deepEqual(await read(page), { phase: 'menu', current: 'work' });
+      await scroll(page, await screens(page, 3));
+      const last = links.length === 4 ? 'work' : links[2].split('#')[1];
+      assert.equal((await read(page)).current, last);
+    }
+  },
 };
 
 module.exports = async function hosts(browser, context, baseURL) {
