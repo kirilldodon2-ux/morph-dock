@@ -75,10 +75,19 @@ const cases = {
   },
 
   async 'a page without sections hides the dock, waits and lets other code run'(page) {
+    let warnings = 0;
+    page.on('console', message => { if (message.text().startsWith('Morph Dock')) warnings++; });
+    // A router takes the sections and the dock away together and cleans up a little later.
+    await open(page, { body: '<main>' + three + dock() + '</main>' });
+    await page.evaluate(() => document.querySelector('main').remove());
+    await settle(page);
+    await page.evaluate(() => window.unmount());
+    assert.equal(warnings, 0);
     for (const css of ['', 'html,body{height:100%}main{height:100%;overflow:hidden}']) {
       await open(page, { css, body: '<main></main>' + dock(), script: mount + 'window.siteCode = true;' });
       assert.ok(await page.evaluate(() => window.siteCode));
       assert.ok(!await page.locator('.morph-dock').isVisible());
+      assert.equal(warnings, 1);
       await page.evaluate(html => { document.querySelector('main').innerHTML = html; }, three);
       await settle(page);
       assert.ok(await page.locator('.morph-dock').isVisible());
@@ -89,6 +98,7 @@ const cases = {
       assert.equal(await page.locator('[aria-current]').count(), 0);
       await page.evaluate(() => window.unmount());
       assert.equal(await page.locator('.morph-dock [inert], .md-marker, [data-phase]').count(), 0);
+      warnings = 0;
     }
   },
 

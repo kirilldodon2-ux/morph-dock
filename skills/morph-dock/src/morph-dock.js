@@ -97,7 +97,9 @@ export function mountMorphDock(root) {
       return true;
     }
     if (!waiting) {
-      console.warn('Morph Dock is hidden until the page has its data-hero section and a linked section.');
+      if (root.isConnected) {
+        console.warn('Morph Dock is hidden until the page has its data-hero section and a linked section.');
+      }
       root.dataset.phase = 'waiting';
       action.inert = menu.inert = true;
       active?.removeAttribute('aria-current');
