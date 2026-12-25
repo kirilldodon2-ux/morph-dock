@@ -82,7 +82,7 @@ const cases = {
       await page.evaluate(html => { document.querySelector('main').innerHTML = html; }, three);
       await settle(page);
       assert.ok(await page.locator('.morph-dock').isVisible());
-      assert.equal((await read(page)).phase, 'action');
+      assert.deepEqual(await read(page), { phase: 'action', current: 'home' });
       await page.evaluate(() => document.querySelector('main').replaceChildren());
       await settle(page);
       assert.ok(!await page.locator('.morph-dock').isVisible());
@@ -134,6 +134,46 @@ const cases = {
       assert.equal((await read(page)).phase, 'action');
       assert.equal(await page.evaluate(() => [...document.querySelectorAll('section')].filter(element => element.style.position === 'static').length), 0);
     }
+  },
+
+  async 'the marker stays on the section the reader chose'(page) {
+    const choose = async (name, expected = name) => {
+      await page.locator(`nav a[href="#${name}"]`).click();
+      await page.waitForTimeout(100);
+      await settle(page);
+      assert.deepEqual(await read(page), { phase: 'menu', current: expected });
+    };
+    // Two short closing sections share the last screen.
+    const short = section('home') + section('work') + section('faq', '45vh') + section('contact', '45vh');
+    const links = ['#home', '#work', '#faq', '#contact'];
+    await open(page, { body: short + dock(links) });
+    await scroll(page, await screens(page, 1));
+    for (const name of ['faq', 'contact', 'faq', 'work', 'contact']) await choose(name);
+    await scroll(page, await screens(page, 1));
+    await scroll(page, await screens(page, 9));
+    assert.equal((await read(page)).current, 'contact');
+    await open(page, { body: short + dock(links), hash: '#faq' });
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'faq' });
+
+    // A block without a link grows and body keeps its height.
+    await open(page, { css: 'html,body{height:100%}', body: section('home') + '<div id="late"></div>' + section('work') + section('contact') + dock() });
+    await scroll(page, await screens(page, .7));
+    await page.evaluate(() => { document.querySelector('#late').style.height = '100vh'; });
+    await settle(page);
+    await choose('work');
+
+    // The site keeps room for its header with scroll-padding.
+    await open(page, { css: 'html{scroll-padding-top:45vh}', body: section('home') + section('work', '150vh') + section('contact', '150vh') + dock() });
+    await scroll(page, await screens(page, 1));
+    await choose('contact');
+  },
+
+  async 'locking the scroll under a dialog leaves the dock alone'(page) {
+    await open(page, { css: 'section{width:100%}', body: three + dock() });
+    await scroll(page, await screens(page, 1));
+    await page.evaluate(() => Object.assign(document.body.style, { position: 'fixed', top: -scrollY + 'px', width: '100%' }));
+    await settle(page);
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'work' });
   },
 };
 

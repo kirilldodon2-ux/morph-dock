@@ -58,7 +58,8 @@ export function mountMorphDock(root) {
 
   let frame, timer, active, expanded;
   let dirty = true;
-  let hero, sections, scroller, top, height, stops;
+  let hero, sections, scroller, top, height, total, end, picked, atEnd;
+  let stops = [];
   const watched = new Set();
   const resize = new ResizeObserver(refresh);
   const arrivals = new MutationObserver(refresh);
@@ -95,28 +96,34 @@ export function mountMorphDock(root) {
 
   function update() {
     frame = 0;
+    // With body{height:100%} nothing resizes when content grows, only the scroll length changes.
+    if (!dirty && (scroller || document.documentElement).scrollHeight !== total) dirty = true;
     if (dirty && !locate()) return;
     if (dirty) scroller = findScroller(hero);
     const y = scroller ? scroller.scrollTop : window.scrollY;
     const view = scroller ? scroller.clientHeight : innerHeight;
-    const total = (scroller || document.documentElement).scrollHeight;
+    total = (scroller || document.documentElement).scrollHeight;
+    end = total - view;
     if (dirty) {
       const restick = unstick([hero, ...sections]);
       const start = y - (scroller ? scroller.getBoundingClientRect().top : 0);
+      const padding = parseFloat(getComputedStyle(scroller || document.documentElement).scrollPaddingTop) || 0;
       const rect = hero.getBoundingClientRect();
       top = start + rect.top;
       height = Math.max(1, rect.height);
       stops = sections.flatMap((section, index) => {
         if (!section || !links[index].offsetWidth || !section.getClientRects().length) return [];
         const margin = parseFloat(getComputedStyle(section).scrollMarginTop) || 0;
-        return [{ link: links[index], y: start + section.getBoundingClientRect().top - margin }];
+        return [{ link: links[index], y: start + section.getBoundingClientRect().top - margin - padding }];
       }).sort((a, b) => a.y - b.y);
       restick();
     }
 
-    const bottom = y + view >= total - 1;
+    const bottom = end > 0 && y >= end - 1;
+    if (atEnd && !bottom) picked = null;
+    atEnd = bottom;
     const line = y + view * .34;
-    const current = bottom ? stops.at(-1) : stops.findLast(stop => stop.y <= line) || stops[0];
+    const current = bottom ? stops.find(stop => stop.link === picked) || stops.at(-1) : stops.findLast(stop => stop.y <= line) || stops[0];
     const next = current?.link;
     if (next !== active || dirty) {
       active?.removeAttribute('aria-current');
@@ -148,6 +155,12 @@ export function mountMorphDock(root) {
   function schedule() {
     if (!frame && !events.signal.aborted) frame = requestAnimationFrame(update);
   }
+  // Short closing sections cannot reach the top of the screen. At the end of the page the chosen one wins.
+  function pick(hash) {
+    const stop = hash && stops.find(({ link }) => link.hash === hash);
+    if (stop && stop.y >= end - 1) picked = stop.link;
+    schedule();
+  }
   function refresh() {
     dirty = true;
     schedule();
@@ -171,11 +184,14 @@ export function mountMorphDock(root) {
   root.setAttribute('data-ready', '');
   syncTheme();
   update();
+  pick(location.hash);
   const enable = requestAnimationFrame(() => root.setAttribute('data-motion', ''));
   for (const element of [document.body, menu, ...links]) resize.observe(element);
   const themes = new MutationObserver(syncTheme);
   themes.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   document.addEventListener('scroll', onScroll, { ...options, capture: true, passive: true });
+  root.addEventListener('click', event => pick(event.target.closest('a')?.hash), options);
+  window.addEventListener('hashchange', () => pick(location.hash), options);
   window.addEventListener('resize', refresh, options);
   window.addEventListener('pageshow', refresh, options);
   window.addEventListener('focus', syncTheme, options);
