@@ -59,6 +59,38 @@ const cases = {
     const [, , , marker, link] = (await look('span{display:inline-block;margin:10px;padding:10px;border:1px solid red}')).boxes;
     marker.forEach((value, index) => assert.ok(Math.abs(value - link[index]) <= 1));
   },
+
+  async 'sections that arrive late or are rendered again are picked up'(page) {
+    await open(page, { body: section('home') + section('work') + '<main></main>' + dock() });
+    await page.evaluate(html => { document.querySelector('main').innerHTML = html; }, section('contact', '200vh'));
+    await settle(page);
+    await scroll(page, await screens(page, 2));
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'contact' });
+
+    await open(page, { body: section('home') + '<main>' + section('work') + section('contact', '200vh') + '</main>' + dock() });
+    await page.evaluate(() => { document.querySelector('main').innerHTML += ''; });
+    await settle(page);
+    await scroll(page, await screens(page, 1));
+    assert.deepEqual(await read(page), { phase: 'menu', current: 'work' });
+  },
+
+  async 'a page without sections hides the dock, waits and lets other code run'(page) {
+    for (const css of ['', 'html,body{height:100%}main{height:100%;overflow:hidden}']) {
+      await open(page, { css, body: '<main></main>' + dock(), script: mount + 'window.siteCode = true;' });
+      assert.ok(await page.evaluate(() => window.siteCode));
+      assert.ok(!await page.locator('.morph-dock').isVisible());
+      await page.evaluate(html => { document.querySelector('main').innerHTML = html; }, three);
+      await settle(page);
+      assert.ok(await page.locator('.morph-dock').isVisible());
+      assert.equal((await read(page)).phase, 'action');
+      await page.evaluate(() => document.querySelector('main').replaceChildren());
+      await settle(page);
+      assert.ok(!await page.locator('.morph-dock').isVisible());
+      assert.equal(await page.locator('[aria-current]').count(), 0);
+      await page.evaluate(() => window.unmount());
+      assert.equal(await page.locator('.morph-dock [inert], .md-marker, [data-phase]').count(), 0);
+    }
+  },
 };
 
 module.exports = async function hosts(browser, context, baseURL) {

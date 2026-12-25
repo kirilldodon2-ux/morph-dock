@@ -5,13 +5,8 @@ export function mountMorphDock(root) {
   const action = root.querySelector('[data-action]');
   const menu = root.querySelector('nav');
   const links = [...root.querySelectorAll('nav a[href]')];
-  const sections = links.map(link => {
-    if (!link.getAttribute('href').startsWith('#')) return null;
-    return document.getElementById(decodeURIComponent(link.hash.slice(1)));
-  });
-  const hero = document.getElementById(root.dataset.hero);
-  if (!action || !hero || !sections.some(Boolean)) {
-    throw new Error('Provide a data-action link, data-hero ID and at least one valid section link.');
+  if (!action || !links.length) {
+    throw new Error('Provide a data-action link and a nav with section links.');
   }
 
   const original = links.map(link => link.getAttribute('aria-current'));
@@ -26,10 +21,44 @@ export function mountMorphDock(root) {
 
   let frame, timer, active, expanded;
   let dirty = true;
-  let top, height, stops;
+  let hero, sections, top, height, stops;
+  const watched = new Set();
+  const resize = new ResizeObserver(refresh);
+  const arrivals = new MutationObserver(refresh);
+
+  // Sections can appear, leave or be replaced while the dock stays. Without them it hides and waits.
+  function locate() {
+    hero = document.getElementById(root.dataset.hero);
+    sections = links.map(link => {
+      if (!link.getAttribute('href').startsWith('#')) return null;
+      return document.getElementById(decodeURIComponent(link.hash.slice(1)));
+    });
+    const found = new Set([hero, ...sections].filter(Boolean));
+    for (const element of watched) if (!found.has(element)) resize.unobserve(element);
+    for (const element of found) if (!watched.has(element)) resize.observe(element);
+    watched.clear();
+    found.forEach(element => watched.add(element));
+
+    const waiting = root.dataset.phase === 'waiting';
+    if (hero && sections.some(Boolean)) {
+      if (waiting) root.dataset.phase = 'action';
+      arrivals.disconnect();
+      return true;
+    }
+    if (!waiting) {
+      console.warn('Morph Dock is hidden until the page has its data-hero section and a linked section.');
+      root.dataset.phase = 'waiting';
+      action.inert = menu.inert = true;
+      active?.removeAttribute('aria-current');
+      active = expanded = undefined;
+      arrivals.observe(document, { childList: true, subtree: true });
+    }
+    return false;
+  }
 
   function update() {
     frame = 0;
+    if (dirty && !locate()) return;
     const y = window.scrollY;
     if (dirty) {
       const rect = hero.getBoundingClientRect();
@@ -96,10 +125,7 @@ export function mountMorphDock(root) {
   syncTheme();
   update();
   const enable = requestAnimationFrame(() => root.setAttribute('data-motion', ''));
-  const resize = new ResizeObserver(refresh);
-  for (const element of [document.body, hero, menu, ...links, ...sections]) {
-    if (element) resize.observe(element);
-  }
+  for (const element of [document.body, menu, ...links]) resize.observe(element);
   const themes = new MutationObserver(syncTheme);
   themes.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
   window.addEventListener('scroll', schedule, { ...options, passive: true });
@@ -112,6 +138,7 @@ export function mountMorphDock(root) {
   function unmount() {
     events.abort();
     resize.disconnect();
+    arrivals.disconnect();
     themes.disconnect();
     clearTimeout(timer);
     cancelAnimationFrame(frame);

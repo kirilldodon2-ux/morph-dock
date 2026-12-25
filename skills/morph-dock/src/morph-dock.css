@@ -43,6 +43,7 @@
   max-width: var(--md-width, 450px);
   display: grid;
 }
+.morph-dock[data-phase=waiting] { display: none; }
 .morph-dock :is(nav,[data-action]) {
   grid-area: 1 / 1;
   box-sizing: border-box;
